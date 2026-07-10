@@ -272,6 +272,8 @@ class Laser:
         file_format="h5",
         write_dir="diags",
         save_as_vector_potential=False,
+        slice_coord=0.0,
+        carrier_phase_ref=0.0,
     ):
         """
         Write the laser profile + metadata to file.
@@ -285,25 +287,58 @@ class Laser:
             The file name will start with this prefix.
 
         file_format : string
-            Format to be used for the output file. Options are ``"h5"`` and ``"bp"``.
+            Format to be used for the output file. Options are ``"h5"``,
+            ``"bp"``, ``"epoch"`` (raw binary amplitude/phase pair for
+            epoch3d's spatiotemporal injection path) and ``"epoch2d"``
+            (a single lasy-y plane, for epoch2d's spatiotemporal path).
 
         save_as_vector_potential : bool (optional)
             Whether the envelope is converted to normalized vector potential
-            before writing to file.
+            before writing to file. (Note: ignored for the 'epoch' formats,
+            which always normalize the amplitude to [0, 1]).
+
+        slice_coord : float (optional)
+            Only used for ``"epoch2d"``: the lasy y coordinate (metres) to
+            slice at. The nearest grid plane is used and recorded in the
+            metadata sidecar.
+
+        carrier_phase_ref : float (optional)
+            Only used for the 'epoch' formats: constant added to the stored
+            phase (radians), setting the carrier-envelope reference (e.g. a
+            Gouy-phase pin to match a native-deck comparison run). EPOCH
+            ignores the deck's own ``phase`` expression when the phase
+            comes from file, so this must be baked in here. Default 0
+            leaves the phase at the amplitude peak exactly +pi/2.
         """
-        write_to_openpmd_file(
-            self.dim,
-            write_dir,
-            file_prefix,
-            file_format,
-            self.output_iteration,
-            self.grid,
-            self.profile.lambda0,
-            self.profile.pol,
-            self.profile.is_cw,
-            self.profile.is_plane_wave,
-            save_as_vector_potential,
-        )
+        if file_format in ["h5", "bp"]:
+            write_to_openpmd_file(
+                self.dim,
+                write_dir,
+                file_prefix,
+                file_format,
+                self.output_iteration,
+                self.grid,
+                self.profile.lambda0,
+                self.profile.pol,
+                self.profile.is_cw,
+                self.profile.is_plane_wave,
+                save_as_vector_potential,
+            )
+        elif file_format in ["epoch", "epoch2d"]:
+            from lasy.utils.epoch_helper import write_to_epoch_file
+            write_to_epoch_file(
+                self.dim,
+                write_dir,
+                file_prefix,
+                self.grid,
+                lambda0=self.profile.lambda0,
+                ndim_out=3 if file_format == "epoch" else 2,
+                slice_coord=slice_coord,
+                carrier_phase_ref=carrier_phase_ref,
+            )
+        else:
+            raise ValueError(f"Unrecognized file_format: {file_format}")
+            
         self.output_iteration += 1
 
     def show(
