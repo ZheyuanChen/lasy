@@ -274,6 +274,8 @@ class Laser:
         save_as_vector_potential=False,
         slice_coord=0.0,
         carrier_phase_ref=0.0,
+        transverse_points=None,
+        transverse_extent=None,
     ):
         """
         Write the laser profile + metadata to file.
@@ -290,7 +292,12 @@ class Laser:
             Format to be used for the output file. Options are ``"h5"``,
             ``"bp"``, ``"epoch"`` (raw binary amplitude/phase pair for
             epoch3d's spatiotemporal injection path) and ``"epoch2d"``
-            (a single lasy-y plane, for epoch2d's spatiotemporal path).
+            (a single transverse plane, for epoch2d's spatiotemporal
+            path). The 'epoch' formats accept both ``dim="xyt"`` and
+            ``dim="rt"`` lasers; rt envelopes (azimuthal mode m=0 only)
+            are resampled onto a Cartesian transverse grid inside the
+            exporter (r -> |y| for "epoch2d", r -> sqrt(x^2+y^2) for
+            "epoch").
 
         save_as_vector_potential : bool (optional)
             Whether the envelope is converted to normalized vector potential
@@ -298,9 +305,10 @@ class Laser:
             which always normalize the amplitude to [0, 1]).
 
         slice_coord : float (optional)
-            Only used for ``"epoch2d"``: the lasy y coordinate (metres) to
-            slice at. The nearest grid plane is used and recorded in the
-            metadata sidecar.
+            Only used for ``"epoch2d"`` with ``dim="xyt"``: the lasy y
+            coordinate (metres) to slice at. The nearest grid plane is
+            used and recorded in the metadata sidecar. (``dim="rt"``
+            slices through the axis by symmetry.)
 
         carrier_phase_ref : float (optional)
             Only used for the 'epoch' formats: constant added to the stored
@@ -309,6 +317,16 @@ class Laser:
             ignores the deck's own ``phase`` expression when the phase
             comes from file, so this must be baked in here. Default 0
             leaves the phase at the amplitude peak exactly +pi/2.
+
+        transverse_points : int (optional)
+            Only used for the 'epoch' formats with ``dim="rt"``: number of
+            points of the Cartesian transverse output axis (each axis for
+            "epoch"). Default 2 * n_r.
+
+        transverse_extent : float (optional)
+            Only used for the 'epoch' formats with ``dim="rt"``:
+            half-width (metres) of the Cartesian transverse output axis,
+            spanning [-extent, +extent]. Default r_max.
         """
         if file_format in ["h5", "bp"]:
             write_to_openpmd_file(
@@ -335,6 +353,8 @@ class Laser:
                 ndim_out=3 if file_format == "epoch" else 2,
                 slice_coord=slice_coord,
                 carrier_phase_ref=carrier_phase_ref,
+                transverse_points=transverse_points,
+                transverse_extent=transverse_extent,
             )
         else:
             raise ValueError(f"Unrecognized file_format: {file_format}")
